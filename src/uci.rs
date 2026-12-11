@@ -24,7 +24,7 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-pub const ENGINE_NAME: &str = "Fructosita 3.4.0";
+pub const ENGINE_NAME: &str = "Fructosita 3.5.0";
 pub const ENGINE_AUTHOR: &str = "Antonio Espinosa";
 const DEFAULT_HASH_MB: usize = 64;
 const DEFAULT_THREADS: usize = 1;
@@ -101,6 +101,8 @@ pub fn run() {
                 println!("option name BookFile type string default <empty>");
                 println!("option name Clear Hash type button");
                 println!("option name UCI_Chess960 type check default false");
+                println!("option name EvalFile type string default <empty>");
+                println!("option name UseNNUE type check default true");
                 for p in crate::tune::PARAMS {
                     println!("option name {} type spin default {} min {} max {}", p.name, p.default, p.min, p.max);
                 }
@@ -129,7 +131,15 @@ pub fn run() {
                 handle_setoption(line, &mut state);
             }
             "d" => println!("{}", state.board),
-            "eval" => print!("{}", crate::eval::trace(&state.board)),
+            "eval" => {
+                // Con la red activa se muestra su valor y, como referencia, el
+                // desglose de la evaluación clásica (que no se usa al buscar).
+                if crate::nnue::active() {
+                    println!("eval nnue {}", crate::nnue::evaluate(&state.board));
+                    println!("eval classical_reference_follows");
+                }
+                print!("{}", crate::eval::trace(&state.board))
+            }
             "perft" => {
                 ensure_search_finished(&mut state);
                 let depth: u32 = line
@@ -237,6 +247,18 @@ fn handle_setoption(line: &str, state: &mut EngineState) {
         }
     } else if name.eq_ignore_ascii_case("UCI_Chess960") {
         crate::chess960::set_enabled(value.eq_ignore_ascii_case("true"));
+    } else if name.eq_ignore_ascii_case("EvalFile") {
+        // EXP-NNUE-001: red experimental. La caché de eval guarda valores de la
+        // eval anterior: se vacía junto con los historiales.
+        if !value.is_empty() && value != "<empty>" {
+            if let Err(e) = crate::nnue::load(value) {
+                println!("info string {e}");
+            }
+            crate::search::clear_histories();
+        }
+    } else if name.eq_ignore_ascii_case("UseNNUE") {
+        crate::nnue::set_wanted(value.eq_ignore_ascii_case("true"));
+        crate::search::clear_histories();
     } else if name.eq_ignore_ascii_case("OwnBook") {
         state.own_book = value.eq_ignore_ascii_case("true");
     } else if name.eq_ignore_ascii_case("BookFile") {

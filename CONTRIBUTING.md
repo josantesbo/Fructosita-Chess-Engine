@@ -2,11 +2,12 @@
 
 Thank you for your interest in Fructosita.
 
-Fructosita is meant to stay an independently written engine with a handcrafted evaluation. Contributions should keep that identity and must be legally clean.
+Fructosita is meant to stay an independently written engine whose neural network is designed, trained and fed only with the project's own code and data, next to its handcrafted evaluation. Contributions should keep that identity and must be legally clean.
 
 ## Before submitting code
 
 - Do not copy or mechanically translate code, tuned tables, parameter sets or implementation details from another chess engine, unless the license and origin are compatible and we have agreed on it first.
+- Do not submit network weights, training data or training code taken from another engine.
 - Prefer your own implementations of public algorithms, papers and general chess-programming literature.
 - Explain where non-trivial ideas come from in the pull request.
 - Do not commit credentials, tokens, personal paths, datasets with unclear redistribution rights, build directories, PGNs from private experiments or binaries.

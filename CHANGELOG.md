@@ -1,5 +1,28 @@
 # Changelog
 
+## 3.5.0: Evaluation by its own neural network (2026-12-10)
+
+- Own neural network: 768 inputs (piece and square) seen from each side, one shared layer of 128 neurons and one output. Trained on 20 million positions from the engine's own self-play games in standard chess and Chess960. It uses no weights, data or code from any other engine.
+- The network is embedded in the executable, so the engine is still a single file with nothing to install.
+- The handcrafted evaluation stays: `UseNNUE=false` selects it, and the engine then searches exactly like 3.4.0. It also decides positions where one side has a bare king, because it knows the elementary mates.
+- The search is the one from 3.4.0, unchanged.
+
+Evidence:
+
+- Sealed holdout vs 3.4.0, standard chess: **+47.6 ± 17.2 Elo**, 1,000 games at 10+0.1, no early stop (+406 −270 =324). No time forfeits or illegal moves.
+- Sealed Chess960 positions vs 3.4.0: **+66.8 ± 20.1 Elo**, 1,000 games at 10+0.1 (+479 −289 =232), no incidents.
+- During development (SPRT at 5+0.05): the first network (14 million positions) beat the handcrafted evaluation of the same executable by +30.8 ± 16.9 Elo in 1,164 games (+49.9 ± 27.8 in 400 games at equal nodes); the 20 million position network beat the 14 million one by +41.8 ± 19.0 Elo in 710 games.
+- The bare-king rule was checked separately for non-regression: 3,196 games at 5+0.05, +5.3 Elo (95% CI −2.8 to +13.4). The two validations above were played by the build without this rule; the released one adds it and is otherwise identical.
+- Gauntlet at 10+0.1, 200 games per opponent and mode (3.4.0 in brackets). Standard: +225 vs Cheese 3.3.0 (+158), +193 vs Bobcat 8.0 (+106), −106 vs Critter 1.6a (−151), +298 vs Spike 1.4.2 (+235), +326 vs Daydreamer 2.0.0-pre2 (+326); performance about 3113 (95% CI 3086 to 3141) against about 3064 for 3.4.0, with the CCRL Blitz ratings of Cheese (2959) and Critter (3163) of 2026-11-21. Chess960: +193 (+83), +200 (+160), −173 (−217), +230 (+228), +330 (+207); performance about 3158 (95% CI 3136 to 3181) against about 3096. **Not a CCRL rating.**
+
+Known limitations:
+
+- The network is small and was trained on little data. It runs about 18% fewer nodes per second than 3.4.0 and still plays better.
+- A network with twice the neurons (−75 Elo: slower and no better at evaluating) and one trained on 26 million positions with another method (no gain) were rejected.
+- The "moves to go" limitation described for 3.4.0 is still present in 3.5.0.
+
+Bench signatures: depth 10 `b5ca03d8413841e0`; depth 12 `b5dd3a523db088fd`. Windows x64 and a CPU with POPCNT (a processor that supports the POPCNT instruction). On a CPU without POPCNT the engine prints a message and exits.
+
 ## 3.4.0: Chess960 in the same executable and a better-ordered search (2026-11-25)
 
 - Chess960: standard UCI option `UCI_Chess960`, positions in X-FEN or Shredder-FEN, castling with any king and rook placement, and `frc N` prints start position N. The rules were checked by perft against two independent references on all 960 start positions and on thousands of test positions without a mismatch, and in more than 4,000 games against itself and other engines without a single illegal move. In standard chess the engine behaves the same with the option on or off.

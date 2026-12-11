@@ -21,6 +21,7 @@ mod bitboard;
 mod board;
 mod book;
 mod chess960;
+mod nnue;
 #[cfg(test)]
 mod chess960_tests;
 mod commands;

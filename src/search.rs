@@ -203,13 +203,23 @@ const EVAL_CACHE_BITS: u32 = 18;
 const EVAL_KEY_MASK: u64 = !0xFFFF;
 
 #[inline]
-fn cached_eval(board: &Board, ctx: &mut SearchContext) -> i32 {
+fn cached_eval(board: &Board, ctx: &mut SearchContext, ply: usize) -> i32 {
     let idx = (board.hash as usize) & ((1usize << EVAL_CACHE_BITS) - 1);
     let e = ctx.hist.eval_cache[idx];
     if e != 0 && (e & EVAL_KEY_MASK) == (board.hash & EVAL_KEY_MASK) {
         return (e & 0xFFFF) as u16 as i16 as i32;
     }
-    let v = eval::evaluate_cached(board, &mut ctx.hist.pawn_cache);
+    // EXP-NNUE-001: la eval se elige por opción UCI; la búsqueda es la misma.
+    // EXP-NNUE-003: con un rey solo en el tablero decide la evaluación clásica,
+    // que sabe arrinconar al rey y reconoce el material insuficiente; la red no
+    // tiene ese conocimiento escrito (medido: a 20.000 nodos no daba mate con
+    // alfil y caballo ni, a veces, con torre).
+    let bare_king = board.color_occupancy(Color::White).count_ones() == 1 || board.color_occupancy(Color::Black).count_ones() == 1;
+    let v = if crate::nnue::active() && !bare_king {
+        crate::nnue::evaluate_at(board, &mut ctx.nn, ply)
+    } else {
+        eval::evaluate_cached(board, &mut ctx.hist.pawn_cache)
+    };
     ctx.hist.eval_cache[idx] = (board.hash & EVAL_KEY_MASK) | (v as i16 as u16 as u64);
     v
 }
@@ -347,6 +357,8 @@ struct SearchContext<'a> {
     excluded: [Option<Move>; MAX_PLY],
     /// S2-007: la jugada que llevó del ply p al p+1 fue un null move.
     null_at: [bool; MAX_PLY],
+    /// EXP-NNUE-001: acumuladores de la red por ply (vacío si la red no está activa).
+    nn: crate::nnue::AccStack,
     /// Profundidad de la iteración en curso (guarda de las extensiones).
     root_depth: i32,
     /// Nodos de este hilo (no se reinicia al volcar): marca el chequeo de tiempo.
@@ -855,7 +867,7 @@ fn quiescence(
 
     let in_check = check_hint.unwrap_or_else(|| board.in_check(board.side_to_move));
     let stand_pat = if !in_check || ply >= MAX_PLY {
-        let raw = cached_eval(board, ctx);
+        let raw = cached_eval(board, ctx, ply);
         corrected_eval(board, raw, ctx)
     } else {
         0
@@ -966,7 +978,7 @@ fn negamax(
         return 0;
     }
     if ply >= MAX_PLY {
-        return cached_eval(board, ctx);
+        return cached_eval(board, ctx, ply);
     }
 
     let in_check = check_hint.unwrap_or_else(|| board.in_check(board.side_to_move));
@@ -1036,7 +1048,7 @@ fn negamax(
     // superior por debajo, o un valor exacto, son información de búsqueda real
     // sobre ESTE nodo. Así RFP, null move y futility deciden con mejor
     // estimación. Nunca con scores de mate.
-    let uncorrected = cached_eval(board, ctx);
+    let uncorrected = cached_eval(board, ctx, ply);
     let raw_eval = if in_check { uncorrected } else { corrected_eval(board, uncorrected, ctx) };
     let static_eval = match &tt_probe {
         Some(e) if e.score.abs() < MATE_SCORE - MAX_PLY as i32 => {
@@ -1675,6 +1687,7 @@ fn iterative_deepening_one_thread(
         ls: LocalStats::default(),
         excluded: [None; MAX_PLY],
         null_at: [false; MAX_PLY],
+        nn: crate::nnue::AccStack::new(MAX_PLY + 1),
         root_depth: 1,
         ticks: 0,
         seldepth: 0,
