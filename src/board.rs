@@ -224,6 +224,21 @@ impl Board {
         })
     }
 
+    /// Motivo por el que la posición no es jugable, si lo hay: cada bando
+    /// necesita exactamente un rey y el bando que no mueve no puede estar en
+    /// jaque. El generador y la evaluación dan por hechas las dos cosas.
+    pub fn legality_error(&self) -> Option<&'static str> {
+        for color in [Color::White, Color::Black] {
+            if self.pieces[color.index()][PieceType::King.index()].count_ones() != 1 {
+                return Some("cada bando necesita exactamente un rey");
+            }
+        }
+        if self.in_check(self.side_to_move.opposite()) {
+            return Some("el bando que no mueve está en jaque");
+        }
+        None
+    }
+
     #[allow(clippy::wrong_self_convention)]
     pub fn to_fen(&self) -> String {
         let mut s = String::new();

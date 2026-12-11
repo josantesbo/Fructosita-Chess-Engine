@@ -24,7 +24,7 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-pub const ENGINE_NAME: &str = "Fructosita 3.5.0";
+pub const ENGINE_NAME: &str = "Fructosita 3.5.2";
 pub const ENGINE_AUTHOR: &str = "Antonio Espinosa";
 const DEFAULT_HASH_MB: usize = 64;
 const DEFAULT_THREADS: usize = 1;
@@ -182,7 +182,10 @@ fn handle_position(rest: &str, state: &mut EngineState) {
             idx += 1;
         }
         let fen = tokens[fen_start..idx].join(" ");
-        match Board::from_fen(&fen) {
+        match Board::from_fen(&fen).and_then(|b| match b.legality_error() {
+            Some(why) => Err(why.to_string()),
+            None => Ok(b),
+        }) {
             Ok(b) => b,
             Err(e) => {
                 eprintln!("info string FEN inválido ({e}); usando posición inicial");
