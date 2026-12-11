@@ -1,5 +1,43 @@
 # Changelog
 
+## 3.5.2: Integer network inference, 17 to 23% more nodes per second (2026-12-10)
+
+- Integer inference: the first network layer now uses 16-bit integers (before, 32-bit) and the output layer uses 16-bit integers with 32-bit sums (before, floating point). The compiler turns these loops into SSE2 instructions, which every x86-64 CPU has. When a network is loaded, the engine checks that no sum can overflow with up to 32 pieces; an artificial board with more pieces goes through a 64-bit path.
+- Unchanged: the network (the same file as in 3.5.0 and 3.5.1), the search, the handcrafted evaluation, the rules, the UCI options and the time management.
+- Effect on the evaluation: rounding only. In 420 test positions, 248 give the same value as 3.5.1 and none differs by more than 2 centipawns. At equal nodes there was no strength difference (380 games, −4.6 ± 26.0 Elo), so the gain on the clock comes from speed.
+
+Evidence:
+
+- Self-play against the 3.5.1 executable on the same machine. Each test uses different openings or a different clock, so the results must not be added together.
+- Standard, 10+0.1, development openings, 800 games: +41.9 ± 15.8 Elo (+247 −151 =402).
+- Chess960, 10+0.1, development openings, 800 games: +58.8 ± 17.0 Elo (+269 −135 =396).
+- **Standard, 10+0.1, new opening set frozen before play, 1,200 games: +43.4 ± 13.5 Elo** (+365 −216 =619).
+- **Chess960, 10+0.1, new set frozen before play, 1,200 games: +36.3 ± 13.6 Elo** (+353 −228 =619).
+- **Standard, 60+0.6, other lines of the same set, 1,200 games: +33.4 ± 11.2 Elo** (+284 −169 =747).
+- **Chess960, 60+0.6, other lines of the same set, 1,200 games: +32.5 ± 12.2 Elo** (+295 −183 =722).
+- No time forfeits or illegal moves in the 4,800 games of the four validations.
+- Against other engines (2026-10-18, 10+0.1, one machine): a pre-release build of 3.5.2 that plays identically and 3.5.1 each played 200 games against Critter 1.6a, Cheese 3.3.0 and Bobcat 8.0 in each mode, with the same openings. Difference over 3.5.1 against the same opponents: **+46 ± 36 Elo in standard chess**; **+13 ± 38 in Chess960**, which this sample cannot tell apart from zero. Not a rating-list figure.
+
+Known limitations:
+
+- Self-play on one machine at fast controls (up to 60+0.6). I generated the openings myself, so they are not a blind set, and the equal-nodes test was only run in standard chess. None of these figures is a rating on any list.
+
+Bench signatures: depth 10 `b5ce8b99ddd841e0`; depth 12 `b5c4a03b019148fd`. Windows x64 and a CPU with POPCNT (a processor that supports the POPCNT instruction). On a CPU without POPCNT the engine prints a message and exits.
+
+## 3.5.1: Two fixes, same strength (2026-12-10)
+
+- Clock with few moves to the control: with an "N moves in T" control and 2 to 7 moves left, the time for a single move could reach the whole clock. It is now capped at 4/(m+3) of the clock with m moves left (80% with 2, 40% with 7). With 8 or more moves left, and with controls without moves-to-go (increment, fixed time per move), nothing changes.
+- Impossible positions: `position fen` now rejects a position with a missing or extra king, or with the side not to move in check. The engine reports it with `info string` and uses the start position, as it already did with a malformed FEN. These positions cannot come up in a game, only when someone pastes them by hand.
+
+Evidence:
+
+- Bench signatures at depth 10 and 12 are identical to 3.5.0: outside the two fixed cases the engine plays the same moves.
+- 3.5.1 vs 3.5.0, 4 moves in 1 s repeating, Chess960, 300 games: +1.2 ± 24.0 Elo (+67 −66 =167), no time forfeits or illegal moves.
+- 3.5.1 vs 3.5.0, 40 moves in 10 s repeating, standard, 200 games: +12.2 ± 31.1 Elo (+50 −43 =107), no time forfeits or illegal moves.
+- Both differences are inside the margin of error, so I claim no gain or loss. The strength measurements of 3.5.0 apply to 3.5.1.
+
+Bench signatures: depth 10 `b5ca03d8413841e0`; depth 12 `b5dd3a523db088fd`. Windows x64 and a CPU with POPCNT (a processor that supports the POPCNT instruction). On a CPU without POPCNT the engine prints a message and exits.
+
 ## 3.5.0: Evaluation by its own neural network (2026-12-10)
 
 - Own neural network: 768 inputs (piece and square) seen from each side, one shared layer of 128 neurons and one output. Trained on 20 million positions from the engine's own self-play games in standard chess and Chess960. It uses no weights, data or code from any other engine.

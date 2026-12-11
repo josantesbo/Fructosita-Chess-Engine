@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-3.5.0-orange" alt="version">
+  <img src="https://img.shields.io/badge/version-3.5.2-orange" alt="version">
   <img src="https://img.shields.io/badge/Rust-2021-orange" alt="Rust">
   <img src="https://img.shields.io/badge/protocol-UCI-success" alt="UCI">
   <img src="https://img.shields.io/badge/evaluation-NNUE%20%2B%20HCE-blue" alt="NNUE + HCE">
@@ -37,30 +37,31 @@ identity and its logo: a king merging into a hexagonal ring, where chess meets c
 > *Fructosita nació como un reto personal de un químico farmacobiólogo: aprender desde cero cómo piensa un motor
 > de ajedrez. El nombre viene de mi tesis de licenciatura sobre la fructosa.* (Antonio Espinosa)
 
-## Fructosita 3.5.0
+## Fructosita 3.5.2
 
-Fructosita 3.5.0 evaluates positions with a small neural network of its own, trained only on positions from Fructosita's own games. The handcrafted evaluation is still there and can be selected.
+Fructosita 3.5.2 computes its network with integer arithmetic: 17 to 23% more nodes per second, with the same network and the same search.
 
-### What's new since 3.4.0
+### What's new since 3.5.1
 
-- Own neural network: 768 inputs (piece and square) seen from each side, one shared layer of 128 neurons and one output. Trained on 20 million positions from the engine's own self-play games in standard chess and Chess960. It uses no weights, data or code from any other engine.
-- The network is embedded in the executable, so the engine is still a single file with nothing to install.
-- The handcrafted evaluation stays: `UseNNUE=false` selects it, and the engine then searches exactly like 3.4.0. It also decides positions where one side has a bare king, because it knows the elementary mates.
-- The search is the one from 3.4.0, unchanged.
+- Integer inference: the first network layer now uses 16-bit integers (before, 32-bit) and the output layer uses 16-bit integers with 32-bit sums (before, floating point). The compiler turns these loops into SSE2 instructions, which every x86-64 CPU has. When a network is loaded, the engine checks that no sum can overflow with up to 32 pieces; an artificial board with more pieces goes through a 64-bit path.
+- Unchanged: the network (the same file as in 3.5.0 and 3.5.1), the search, the handcrafted evaluation, the rules, the UCI options and the time management.
+- Effect on the evaluation: rounding only. In 420 test positions, 248 give the same value as 3.5.1 and none differs by more than 2 centipawns. At equal nodes there was no strength difference (380 games, −4.6 ± 26.0 Elo), so the gain on the clock comes from speed.
 
 ### Evidence
 
-- Sealed holdout vs 3.4.0, standard chess: **+47.6 ± 17.2 Elo**, 1,000 games at 10+0.1, no early stop (+406 −270 =324). No time forfeits or illegal moves.
-- Sealed Chess960 positions vs 3.4.0: **+66.8 ± 20.1 Elo**, 1,000 games at 10+0.1 (+479 −289 =232), no incidents.
-- During development (SPRT at 5+0.05): the first network (14 million positions) beat the handcrafted evaluation of the same executable by +30.8 ± 16.9 Elo in 1,164 games (+49.9 ± 27.8 in 400 games at equal nodes); the 20 million position network beat the 14 million one by +41.8 ± 19.0 Elo in 710 games.
-- The bare-king rule was checked separately for non-regression: 3,196 games at 5+0.05, +5.3 Elo (95% CI −2.8 to +13.4). The two validations above were played by the build without this rule; the released one adds it and is otherwise identical.
-- Gauntlet at 10+0.1, 200 games per opponent and mode (3.4.0 in brackets). Standard: +225 vs Cheese 3.3.0 (+158), +193 vs Bobcat 8.0 (+106), −106 vs Critter 1.6a (−151), +298 vs Spike 1.4.2 (+235), +326 vs Daydreamer 2.0.0-pre2 (+326); performance about 3113 (95% CI 3086 to 3141) against about 3064 for 3.4.0, with the CCRL Blitz ratings of Cheese (2959) and Critter (3163) of 2026-11-21. Chess960: +193 (+83), +200 (+160), −173 (−217), +230 (+228), +330 (+207); performance about 3158 (95% CI 3136 to 3181) against about 3096. **Not a CCRL rating.**
+- Self-play against the 3.5.1 executable on the same machine. Each test uses different openings or a different clock, so the results must not be added together.
+- Standard, 10+0.1, development openings, 800 games: +41.9 ± 15.8 Elo (+247 −151 =402).
+- Chess960, 10+0.1, development openings, 800 games: +58.8 ± 17.0 Elo (+269 −135 =396).
+- **Standard, 10+0.1, new opening set frozen before play, 1,200 games: +43.4 ± 13.5 Elo** (+365 −216 =619).
+- **Chess960, 10+0.1, new set frozen before play, 1,200 games: +36.3 ± 13.6 Elo** (+353 −228 =619).
+- **Standard, 60+0.6, other lines of the same set, 1,200 games: +33.4 ± 11.2 Elo** (+284 −169 =747).
+- **Chess960, 60+0.6, other lines of the same set, 1,200 games: +32.5 ± 12.2 Elo** (+295 −183 =722).
+- No time forfeits or illegal moves in the 4,800 games of the four validations.
+- Against other engines (2026-10-18, 10+0.1, one machine): a pre-release build of 3.5.2 that plays identically and 3.5.1 each played 200 games against Critter 1.6a, Cheese 3.3.0 and Bobcat 8.0 in each mode, with the same openings. Difference over 3.5.1 against the same opponents: **+46 ± 36 Elo in standard chess**; **+13 ± 38 in Chess960**, which this sample cannot tell apart from zero. Not a rating-list figure.
 
 ### Known limitations
 
-- The network is small and was trained on little data. It runs about 18% fewer nodes per second than 3.4.0 and still plays better.
-- A network with twice the neurons (−75 Elo: slower and no better at evaluating) and one trained on 26 million positions with another method (no gain) were rejected.
-- The "moves to go" limitation described for 3.4.0 is still present in 3.5.0.
+- Self-play on one machine at fast controls (up to 60+0.6). I generated the openings myself, so they are not a blind set, and the equal-nodes test was only run in standard chess. None of these figures is a rating on any list.
 
 ## Strength
 
@@ -76,6 +77,8 @@ Fructosita 3.5.0 evaluates positions with a small neural network of its own, tra
 | 3.4.0 | 3.3.0 | **+18.1 ± 13.9 Elo** (standard) | 1,000 games, 10+0.1, **sealed holdout openings** |
 | 3.4.0 | first Chess960 build | **+59.3 ± 15.3 Elo** (Chess960) | 1,000 games, 10+0.1, **sealed Chess960 positions** |
 | 3.5.0 | 3.4.0 | **+47.6 ± 17.2 Elo** standard, **+66.8 ± 20.1** Chess960 | 1,000 games per mode, 10+0.1, **sealed openings** |
+| 3.5.1 | 3.5.0 | same play (identical bench); no strength claim |  |
+| 3.5.2 | 3.5.1 | **+33.4 ± 11.2 Elo** standard, **+32.5 ± 12.2** Chess960 | 1,200 games per mode, 60+0.6, openings frozen before play |
 
 Self-play Elo overstates the gap seen in rating lists; independent ratings (CCRL) are the reference. CCRL Blitz, list of 2026-12-05: 2.0.0 **2926**, 3.0.0 **3021**, 3.3.0 **3106**.
 
@@ -93,7 +96,7 @@ Self-play Elo overstates the gap seen in rating lists; independent ratings (CCRL
 
 **Evaluation**
 - **Own neural network**: 768 inputs (piece and square) seen from each side, a shared layer of 128 neurons and one output, trained on 20 million positions from Fructosita's own self-play games (standard chess and Chess960)
-- The network is embedded in the executable
+- The network is embedded in the executable; it is computed with 16-bit integers (SSE2) and the engine checks at load time that no sum can overflow
 - The handcrafted, Texel-tuned evaluation is still built in: `UseNNUE=false` selects it, and it decides positions where one side has a bare king
 
 **Engine**
@@ -106,7 +109,7 @@ Self-play Elo overstates the gap seen in rating lists; independent ratings (CCRL
 ## Usage
 
 Fructosita is a UCI engine: load the executable in any UCI GUI (Arena, Cute Chess, Banksia GUI, ChessBase, ...).
-It identifies itself as `id name Fructosita 3.5.0`.
+It identifies itself as `id name Fructosita 3.5.2`.
 
 | Option | Default | Notes |
 |---|---|---|
@@ -127,7 +130,7 @@ fructosita.exe bench        # deterministic benchmark (node count and signature)
 fructosita.exe perft 5      # move-generator self-check
 ```
 
-`fructosita.exe bench depth 12` ends with `bench signature b5dd3a523db088fd`.
+`fructosita.exe bench depth 12` ends with `bench signature b5c4a03b019148fd`.
 
 ### Chess960
 
@@ -144,7 +147,7 @@ cargo test --release --locked
 
 The binary is written to `target/release/fructosita(.exe)`. Requires a recent stable Rust toolchain.
 
-`.cargo/config.toml` enables POPCNT and links the C runtime statically. The executable attached to the release is built with profile-guided optimisation; the profile (`fructosita-3.5.0.profdata`) is attached too. A plain `cargo build` plays exactly the same moves, a few percent slower.
+`.cargo/config.toml` enables POPCNT and links the C runtime statically. The executable attached to the release is built with profile-guided optimisation; the profile (`fructosita-3.5.2.profdata`) is attached too. A plain `cargo build` plays exactly the same moves, a few percent slower.
 
 ## Requirements
 

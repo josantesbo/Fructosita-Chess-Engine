@@ -129,6 +129,7 @@ fn allocate_clock_time(
     };
     let hard_ms = (soft_ms.saturating_mul(crate::tune::get(crate::tune::TM_HARD_X10) as u64) / 10)
         .min(usable_ms)
+        .min(short_period_cap(usable_ms, movestogo))
         .max(soft_ms);
     // TM-01: el plazo blando que se devuelve es el umbral de inicio de
     // iteración. Nunca 0 si había presupuesto (se completa al menos una
@@ -145,6 +146,18 @@ fn allocate_clock_time(
         soft_ms: Some(iteration_start_ms),
         hard_ms: Some(hard_ms),
         reason: TimeAllocationReason::Clock,
+    }
+}
+
+// FIX-351: con pocas jugadas hasta el control (`movestogo` < 8) el plazo duro
+// de 3,2 x blando llegaba a todo el reloj (con 2 jugadas, las dos partes) y la
+// última jugada del periodo se quedaba sin tiempo. Tope: 4/(m+3) del reloj
+// utilizable (m=2: 80 %, m=4: 57 %, m=7: 40 %); con m >= 8 no cambia nada, y
+// sin `movestogo` tampoco.
+fn short_period_cap(usable_ms: u64, movestogo: Option<u64>) -> u64 {
+    match movestogo {
+        Some(m) if (2..8).contains(&m) => usable_ms.saturating_mul(4) / (m + 3),
+        _ => u64::MAX,
     }
 }
 
@@ -289,6 +302,28 @@ mod tests {
         assert_eq!(allocation.hard_ms, Some(1_052 * tm(crate::tune::TM_HARD_X10) / 10));
         assert!(allocation.hard_ms.unwrap() < 9_000);
         assert_ordered(allocation);
+    }
+
+    #[test]
+    fn short_period_keeps_time_for_the_remaining_moves() {
+        for m in 2..8u64 {
+            let allocation = allocate_time(TimeControlInput {
+                wtime_ms: Some(30_000),
+                btime_ms: Some(30_000),
+                movestogo: Some(m),
+                ..base_input()
+            });
+            let hard = allocation.hard_ms.unwrap();
+            assert!(hard <= 29_750 * 4 / (m + 3), "m={m} hard={hard}");
+            assert_ordered(allocation);
+        }
+        let one = allocate_time(TimeControlInput {
+            wtime_ms: Some(30_000),
+            btime_ms: Some(30_000),
+            movestogo: Some(1),
+            ..base_input()
+        });
+        assert_eq!(one.hard_ms, Some(29_750));
     }
 
     #[test]
