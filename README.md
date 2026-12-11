@@ -79,6 +79,7 @@ I built 3.5.2 in three steps and measured each one against the build before it, 
 - **Chess960, 60+0.6, other lines of the same set, 1,200 games: +32.5 ± 12.2 Elo** (+295 −183 =722).
 - No time forfeits or illegal moves in the 4,800 games of these four validations.
 - Against other engines (10+0.1, one machine): the integer build and the previous one each played 200 games against Critter 1.6a, Cheese 3.3.0 and Bobcat 8.0 in each mode, with the same openings. Difference: **+46 ± 36 Elo in standard chess**; **+13 ± 38 in Chess960**, which this sample cannot tell apart from zero. Not a rating-list figure.
+- Estimated rating: CCRL Blitz rates 3.3.0 at **3106** (936 games, list of 2026-12-05); 3.4.0 is not rated yet. Two ways of reading the evidence: the self-play gains since 3.3.0 (+99 Elo), scaled the way earlier self-play gains shrank on that list, give 3171 to 3196; the gauntlet results above, corrected by the gap between my gauntlet and the CCRL rating of 3.3.0, give about 3224. I expect 3.5.2 around **3195** on that list, probably between 3170 and 3225. This is my estimate, **not a CCRL rating**.
 
 ### Known limitations
 
